@@ -40,7 +40,8 @@ async function getImageText() {
 
     }
     const combinedText = text.join("\n");
-    parseImageText(combinedText);
+    const shifts = parseImageText(combinedText);
+    populateShiftRows(shifts);
 
 
 
@@ -77,21 +78,25 @@ function parseImageText(text) {
 
     const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+    const shifts = [];
     console.log("Days Working");
     for (const shiftMatch of shiftMatches) {
         const shiftDate = new Date(startOfWeekUTCDateObject);
-        shiftDate.setUTCDate(shiftDate.getUTCDate() 
+        shiftDate.setUTCDate(shiftDate.getUTCDate()
             + days.indexOf(shiftMatch.groups.day))
 
         const shift = {
             date: shiftDate.toISOString().split("T")[0],
             startTime: convertTo24Hour(shiftMatch.groups.startTime),
             endTime: convertTo24Hour(shiftMatch.groups.endTime)
-        }
+        };
 
-        console.log(shift);
-
+        shifts.push(shift);
     }
+    shifts.sort((a, b) => a.date - b.date);
+    console.log(shifts);
+
+    return shifts;
 }
 
 // Shift Values | Convert Node List to Array, then into K-V pairs
@@ -189,6 +194,25 @@ function createShiftRow() {
     shiftFields.appendChild(shiftDiv);
 
     addShiftButton.scrollIntoView();
+
+     // Used for populateShiftRows or it will return undefined
+    return shiftDiv;
+
+}
+
+function populateShiftRows(shifts) {
+    
+    console.log("POPULATE RECEIVED:", shifts);
+
+    for (const shift of shifts) {
+        const row = createShiftRow();
+        row.querySelector("input[name='day']").value = shift.date;
+        row.querySelector("input[name='startTime']").value = shift.startTime;
+        row.querySelector("input[name='endTime']").value = shift.endTime;
+        
+    }
+
+
 
 }
 
@@ -429,7 +453,6 @@ shiftFields.addEventListener("change", () => {
 clearImageButton.addEventListener("click", () => {
     scheduleImage.value = "";
 });
-
 
 document.addEventListener("DOMContentLoaded", () => {
     createShiftRow();
