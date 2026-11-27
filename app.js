@@ -123,6 +123,14 @@ function convertTo24Hour(time) {
     return `${String(hour24).padStart(2, "0")}:${minute}`;
 }
 
+function getUTCDate(year, month, day) {
+    const date = new Date(Date.UTC(year, month, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month || date.getUTCDate() !== day) {
+        return null;
+    }
+    return date;
+}
+
 function parseImageText(text) {
     // const timeRegex = /(?<startTime>\d{2}:\d{2}\s?[AP]M)\s*-\s*(?<endTime>\d{2}:\d{2}\s?[AP]M)/gi;
     // const dayRegex = /\b(?<day>Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi;
@@ -134,7 +142,7 @@ function parseImageText(text) {
     const startOfWeekMatch = text.match(startOfWeekRegex);
     const startOfWeekDate = startOfWeekMatch[0];
     const [month, day, year] = startOfWeekDate.split("/");
-    const startOfWeekUTCDateObject = new Date(Date.UTC(year, month - 1, day))
+    const startOfWeekUTCDateObject = getUTCDate(year, month - 1, day);
 
     console.log(startOfWeekDate); //08/17/2026
     console.log(startOfWeekUTCDateObject.toISOString().split("T")[0]); //2026-08-17
@@ -163,17 +171,16 @@ function parseImageText(text) {
 }
 
 // Shift Values | Convert Node List to Array, then into K-V pairs
-function getShiftData() {
-    const rows = shiftFields.querySelectorAll(".shiftRow");
-    const shifts = Array.from(rows, (row) => ({
+function getShiftData(rows = shiftFields.querySelectorAll(".shiftRow")) {
+    return Array.from(rows, row => ({
         date: row.querySelector("input[name='day']").value,
         startTime: row.querySelector("input[name='startTime']").value,
         endTime: row.querySelector("input[name='endTime']").value
     }));
+}
 
-    return shifts;
-
-
+function isEmptyShiftRow(row) {
+    return Array.from(row.querySelectorAll("input")).every(input => !input.value && !input.validity.badInput);
 }
 
 function isDuplicate(shift1, shift2) {
