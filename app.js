@@ -115,18 +115,12 @@ function finishImageImport(imageImport) {
     }
 }
 
-// 05:00 PM
+
 function convertTo24Hour(time) {
-    const [timePart, period] = time.split(" ");
-    let [hour, minute] = timePart.split(":").map(Number);
-
-    if (period === "AM") {
-        hour = (hour === 12) ? 0 : hour;
-    } else {
-        hour = (hour === 12) ? 12 : hour + 12;
-    }
-
-    return `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}`;
+    const [hour, minute] = time.slice(0, -2).trim().split(":");
+    const period = time.slice(-2).toUpperCase();
+    const hour24 = Number(hour) % 12 + (period === "PM" ? 12 : 0);
+    return `${String(hour24).padStart(2, "0")}:${minute}`;
 }
 
 function parseImageText(text) {
