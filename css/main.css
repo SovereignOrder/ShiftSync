@@ -61,6 +61,8 @@ fieldset {
     border-radius: 10px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
     padding: 20px;
+    max-width: 100%;
+    min-width: 0;
 }
 
 #formCaption {
@@ -74,14 +76,36 @@ fieldset {
 
 
 .shiftRow {
+    align-items: end;
     background-color: var(--background);
     border: 2px solid var(--black);
     border-radius: 10px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
     margin: 50px 0;
     padding: 20px;
+}
+
+.shiftRow input {
+    max-width: 100%;
+}
+
+.removeShift {
+    background-color: var(--white);
+    border: 1px solid currentColor;
+    border-radius: 5px;
+    color: #9c2b24;
+    cursor: pointer;
+    font: inherit;
+    font-weight: bold;
+    min-height: 44px;
+    padding: 8px 14px;
+}
+
+.removeShift:hover {
+    background-color: #ffe5e5;
 }
 
 input {
@@ -138,15 +162,9 @@ input[type="time"]::-webkit-datetime-edit {
 
 .duplicateShift {
     background-color: #ffe5e5;
-    border: 2px solid red;
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    display: flex;
-    flex-direction: row;
-    margin: 50px 0;
-    padding: 20px;
-
+    border-color: red;
 }
+
 div>label {
     color: var(--accent);
     display: flex;
@@ -194,6 +212,7 @@ p {
 
     .shiftRow {
         align-items: center;
+        display: flex;
         flex-direction: column;
     }
 
