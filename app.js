@@ -293,6 +293,8 @@ function removeShift() {
 
     if (shiftRows.length > 1) {
         shiftRows[shiftRows.length - 1].remove();
+        log.textContent = "";
+        findDuplicateShift(getShiftData());
     }
 }
 
@@ -378,29 +380,42 @@ margin-right: ${style.marginRight}
 
 
 function formSubmission(event) {
-
-    // console.log("test");
     event.preventDefault();
-    // log.textContent = "Form Submitted. Nice";
 
-    // Creates JSON format
-    const shifts = getShiftData();
-    const duplicate = findDuplicateShift(shifts);
-
-    if (duplicate) {
+    if (activeImageImport) {
+        log.textContent = "Wait for the photo import to finish.";
         return;
     }
 
+    const rows = Array.from(shiftFields.querySelectorAll(".shiftRow")).filter(row => !isEmptyShiftRow(row));
+    if (rows.length === 0) {
+        log.textContent = "Add at least one shift.";
+        shiftFields.querySelector("input[name='day']").focus();
+        return;
+    }
 
-    // const scheduleJSON = JSON.stringify({ shifts }, null, 2);
-    // console.log(scheduleJSON);
-    const icsContent = createICS(shifts);
+    for (const row of rows) {
+        const invalidField = row.querySelector("input:invalid");
+        if (invalidField) {
+            log.textContent = invalidField.validationMessage;
+            invalidField.reportValidity();
+            return;
+        }
+    }
 
-    console.log(icsContent);
-    downloadICS(icsContent);
+    const shifts = getShiftData(rows);
+    if (findDuplicateShift(shifts, rows)) {
+        log.textContent = "Remove the duplicate shift and submit again.";
+        return;
+    }
 
-
-
+    try {
+        downloadICS(createICS(shifts));
+        log.textContent = "Calendar file ready.";
+    } catch (error) {
+        log.textContent = "Could not download the calendar file. Try again.";
+        console.error("Could not download the calendar file", error);
+    }
 }
 
 
