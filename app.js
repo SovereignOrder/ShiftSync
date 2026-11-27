@@ -139,43 +139,32 @@ function shiftFromMatch(date, { startTime, endTime }) {
     };
 }
 
-function parseImageText(text) {
-    // const timeRegex = /(?<startTime>\d{2}:\d{2}\s?[AP]M)\s*-\s*(?<endTime>\d{2}:\d{2}\s?[AP]M)/gi;
-    // const dayRegex = /\b(?<day>Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi;
-    const startOfWeekRegex = /\d{1,2}\/\d{1,2}\/\d{4}/;
-    const findShiftRegex = /(?<day>Mon|Tue|Wed|Thu|Fri|Sat|Sun)[^\n]*?(?<startTime>\d{2}:\d{2}\s?[AP]M)\s*-\s*(?<endTime>\d{2}:\d{2}\s?[AP]M)/gi;
-
-
-    const shiftMatches = Array.from(text.matchAll(findShiftRegex));
-    const startOfWeekMatch = text.match(startOfWeekRegex);
-    const startOfWeekDate = startOfWeekMatch[0];
-    const [month, day, year] = startOfWeekDate.split("/");
-    const startOfWeekUTCDateObject = getUTCDate(year, month - 1, day);
-
-    console.log(startOfWeekDate); //08/17/2026
-    console.log(startOfWeekUTCDateObject.toISOString().split("T")[0]); //2026-08-17
-
-    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-    const shifts = [];
-    console.log("Days Working");
-    for (const shiftMatch of shiftMatches) {
-        const shiftDate = new Date(startOfWeekUTCDateObject);
-        shiftDate.setUTCDate(shiftDate.getUTCDate()
-            + days.indexOf(shiftMatch.groups.day))
-
-        const shift = {
-            date: shiftDate.toISOString().split("T")[0],
-            startTime: convertTo24Hour(shiftMatch.groups.startTime),
-            endTime: convertTo24Hour(shiftMatch.groups.endTime)
-        };
-
-        shifts.push(shift);
+function parseWeeklySchedule(text) {
+    const weekStart = text.match(/\b(?<month>\d{1,2})\/(?<day>\d{1,2})\/(?<year>\d{4})\b/);
+    if (!weekStart) {
+        return [];
     }
-    shifts.sort((a, b) => a.date - b.date);
-    console.log(shifts);
 
+    const { month, day, year } = weekStart.groups;
+    const startDate = getUTCDate(Number(year), Number(month) - 1, Number(day));
+    if (!startDate) {
+        return [];
+    }
+
+    const shiftPattern = new RegExp(String.raw`\b(?<weekday>Mon|Tue|Wed|Thu|Fri|Sat|Sun)[^\n]*?${timeRangePattern}`, "gi");
+    const shifts = [];
+    for (const match of text.matchAll(shiftPattern)) {
+        const shiftDate = new Date(startDate);
+        shiftDate.setUTCDate(shiftDate.getUTCDate() + weekdays.indexOf(match.groups.weekday.toLowerCase()));
+        shifts.push(shiftFromMatch(shiftDate, match.groups));
+    }
     return shifts;
+}
+
+function parseImageText(text) {
+    const calendarShifts = parseCalendarSchedule(text);
+    const shifts = calendarShifts.length > 0 ? calendarShifts : parseWeeklySchedule(text);
+    return shifts.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 }
 
 // Shift Values | Convert Node List to Array, then into K-V pairs
