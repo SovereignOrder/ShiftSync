@@ -131,6 +131,14 @@ function getUTCDate(year, month, day) {
     return date;
 }
 
+function shiftFromMatch(date, { startTime, endTime }) {
+    return {
+        date: date.toISOString().split("T")[0],
+        startTime: convertTo24Hour(startTime),
+        endTime: convertTo24Hour(endTime)
+    };
+}
+
 function parseImageText(text) {
     // const timeRegex = /(?<startTime>\d{2}:\d{2}\s?[AP]M)\s*-\s*(?<endTime>\d{2}:\d{2}\s?[AP]M)/gi;
     // const dayRegex = /\b(?<day>Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/gi;
