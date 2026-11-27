@@ -161,6 +161,56 @@ function parseWeeklySchedule(text) {
     return shifts;
 }
 
+function parseCalendarSchedule(text) {
+    const heading = text.match(/^[ \t]*(?<month>[a-z]{3,9})\.?[ \t]+(?<year>\d{4})[ \t]*\r?$/im);
+    if (!heading) {
+        return [];
+    }
+
+    const headingMonth = months.indexOf(heading.groups.month.slice(0, 3).toLowerCase());
+    if (headingMonth === -1) {
+        return [];
+    }
+
+    const headingYear = Number(heading.groups.year);
+    const datePattern = /^[ \t]*(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)[, \t]+(?<month>[a-z]{3,9})[., \t]+(?<day>\d{1,2})\b/i;
+    const timePattern = new RegExp(timeRangePattern, "i");
+    const approvalNote = /awaiting\s+manager|not\s+responsible\s+for|this\s+shift\s+until/i;
+    const shifts = [];
+    let date = null;
+    let awaitingApproval = false;
+
+    for (const line of text.split(/\r?\n/)) {
+        const dateMatch = line.match(datePattern);
+        if (dateMatch) {
+            const { month, day } = dateMatch.groups;
+            const monthIndex = months.indexOf(month.slice(0, 3).toLowerCase());
+            let year = headingYear;
+            if (headingMonth === 11 && monthIndex === 0) {
+                year += 1;
+            } else if (headingMonth === 0 && monthIndex === 11) {
+                year -= 1;
+            }
+            date = monthIndex === -1 ? null : getUTCDate(year, monthIndex, Number(day));
+            awaitingApproval = false;
+            continue;
+        }
+        if (!date) {
+            continue;
+        }
+
+        awaitingApproval ||= approvalNote.test(line);
+        const timeMatch = line.match(timePattern);
+        if (timeMatch) {
+            if (!awaitingApproval) {
+                shifts.push(shiftFromMatch(date, timeMatch.groups));
+            }
+            awaitingApproval = false;
+        }
+    }
+    return shifts;
+}
+
 function parseImageText(text) {
     const calendarShifts = parseCalendarSchedule(text);
     const shifts = calendarShifts.length > 0 ? calendarShifts : parseWeeklySchedule(text);
@@ -188,13 +238,16 @@ function isDuplicate(shift1, shift2) {
     );
 }
 
-function findDuplicateShift(shifts) {
-    const rows = document.querySelectorAll(".shiftRow");
+function findDuplicateShift(shifts, rows = shiftFields.querySelectorAll(".shiftRow")) {
+    shiftFields.querySelectorAll(".duplicateShift").forEach(row => row.classList.remove("duplicateShift"));
 
     for (let i = 0; i < shifts.length; i++) {
+        const shift = shifts[i];
+        if (!shift.date || !shift.startTime || !shift.endTime) {
+            continue;
+        }
         for (let j = i + 1; j < shifts.length; j++) {
-
-            if (isDuplicate(shifts[i], shifts[j])) {
+            if (isDuplicate(shift, shifts[j])) {
                 rows[i].classList.add("duplicateShift");
                 rows[j].classList.add("duplicateShift");
                 return shifts[j];
