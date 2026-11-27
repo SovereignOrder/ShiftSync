@@ -513,10 +513,8 @@ function downloadICS(icsContent) {
 
     URL.revokeObjectURL(calendarFileURL);
 
-    // setTimeout(() => {
-    //     downloadLink.remove();
-    //     URL.revokeObjectURL(calendarFileURL);
-    // }, 5000);
+    // Let the browser start the download before it releases the file URL.
+    setTimeout(() => URL.revokeObjectURL(calendarFileURL), 1000);
 
 
 
@@ -544,17 +542,33 @@ clearImageButton.addEventListener("click", () => {
 document.addEventListener("DOMContentLoaded", () => {
     createShiftRow();
 
+    form.noValidate = true;
+    log.setAttribute("role", "status");
 
-    // setTimeout(() => {
-    //     showLayoutDebug();
-    // }, 500)
+    scheduleImage.addEventListener("click", () => {
+        // Clear the previous selection so the same photo can trigger another change.
+        scheduleImage.value = "";
+    });
+    scheduleImage.addEventListener("change", queueScheduleImages);
+    clearImageButton.addEventListener("click", () => {
+        scheduleImage.value = "";
+        if (activeImageImport) {
+            finishImageImport(activeImageImport);
+            photoStatus.textContent = "Photo import canceled.";
+        } else {
+            photoStatus.textContent = "";
+        }
+    });
 
-    scheduleImage.addEventListener("change", getImageText);
-    addShiftButton.addEventListener("click", createShiftRow);
+    addShiftButton.addEventListener("click", () => {
+        createShiftRow();
+        addShiftButton.scrollIntoView();
+    });
     removeShiftButton.addEventListener("click", removeShift);
-
-
+    shiftFields.addEventListener("change", () => {
+        log.textContent = "";
+        findDuplicateShift(getShiftData());
+    });
 
     form.addEventListener("submit", formSubmission);
-
-})
+});
