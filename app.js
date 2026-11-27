@@ -2,7 +2,7 @@
 const form = document.getElementById("calendarForm");
 const shiftFields = document.getElementById("shiftFields");
 const addShiftButton = document.getElementById("addShift");
-const removeShiftButton = document.getElementById("removeShift");
+const clearAllButton = document.getElementById("clearAll");
 const eventTitle = document.getElementById("eventTitle");
 const scheduleImage = document.getElementById("scheduleImage");
 const clearImageButton = document.getElementById("clearImage");
@@ -311,6 +311,13 @@ function createShiftRow() {
     shiftDiv.appendChild(startLabel);
     shiftDiv.appendChild(endLabel);
 
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "removeShift";
+    removeButton.textContent = "Remove Shift";
+    removeButton.addEventListener("click", () => removeShift(shiftDiv));
+    shiftDiv.appendChild(removeButton);
+
     shiftFields.appendChild(shiftDiv);
 
     addShiftButton.scrollIntoView();
@@ -345,14 +352,26 @@ function populateShiftRows(shifts) {
 
 }
 
-function removeShift() {
-    const shiftRows = document.querySelectorAll(".shiftRow");
+function removeShift(row) {
+    const adjacentRow = row.nextElementSibling ?? row.previousElementSibling;
+    row.remove();
+    log.textContent = "";
+    findDuplicateShift(getShiftData());
 
-    if (shiftRows.length > 1) {
-        shiftRows[shiftRows.length - 1].remove();
-        log.textContent = "";
-        findDuplicateShift(getShiftData());
+    const nextButton = adjacentRow?.querySelector(".removeShift") ?? addShiftButton;
+    nextButton.focus();
+}
+
+function clearAll() {
+    if (activeImageImport) {
+        finishImageImport(activeImageImport);
     }
+
+    form.reset();
+    shiftFields.replaceChildren();
+    photoStatus.textContent = "";
+    log.textContent = "";
+    addShiftButton.focus();
 }
 
 function validateNotInPast(dateInput) {
@@ -621,7 +640,9 @@ document.addEventListener("DOMContentLoaded", () => {
         createShiftRow();
         addShiftButton.scrollIntoView();
     });
-    removeShiftButton.addEventListener("click", removeShift);
+
+    clearAllButton.addEventListener("click", clearAll);
+
     shiftFields.addEventListener("change", () => {
         log.textContent = "";
         findDuplicateShift(getShiftData());
