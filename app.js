@@ -1,51 +1,120 @@
 "use strict";
-
 const form = document.getElementById("calendarForm");
 const shiftFields = document.getElementById("shiftFields");
-const shiftRow = document.getElementsByClassName("shiftRow");
 const addShiftButton = document.getElementById("addShift");
 const removeShiftButton = document.getElementById("removeShift");
 const eventTitle = document.getElementById("eventTitle");
 const scheduleImage = document.getElementById("scheduleImage");
 const clearImageButton = document.getElementById("clearImage");
+const submitButton = form.querySelector("button[type='submit']");
+const submitLabel = submitButton.textContent;
 
 const log = document.getElementById("formSubmitted");
+const photoStatus = document.createElement("p");
+photoStatus.setAttribute("role", "status");
+scheduleImage.parentElement.appendChild(photoStatus);
 
-async function recognizeImage(image) {
-    console.log("IMAGE:", image);
-    console.log("TYPE:", image.type);
-    console.log("Creating worker...");
+const weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const timeRangePattern = String.raw`\b(?<startTime>(?:1[0-2]|0?[1-9]):[0-5]\d\s*[AP]M)\s*[-–—−]\s*(?<endTime>(?:1[0-2]|0?[1-9]):[0-5]\d\s*[AP]M)`;
 
-    const worker = await Tesseract.createWorker("eng");
+let activeImageImport = null;
 
-    console.log("Worker created");
-    console.log("Starting image recognition...");
-
-    const { data: { text } } = await worker.recognize(image);
-
-    console.log("Recognition finished");
-
-    console.log(text);
-
-    await worker.terminate();
-
-    return text;
-}
-
-async function getImageText() {
-    let text = [];
-    for (const image of scheduleImage.files) {
-        const imageText = await recognizeImage(image);
-        text.push(imageText);
-
+function queueScheduleImages() {
+    const images = Array.from(scheduleImage.files);
+    if (images.length === 0) {
+        return;
     }
-    const combinedText = text.join("\n");
-    const shifts = parseImageText(combinedText);
-    populateShiftRows(shifts);
+    if (activeImageImport) {
+        activeImageImport.images.push(...images);
+        return;
+    }
 
+    activeImageImport = { images, worker: null };
+    log.textContent = "";
+    photoStatus.textContent = "Reading schedule photos…";
+    submitButton.disabled = true;
+    submitButton.textContent = "Reading photos…";
+    readScheduleImages(activeImageImport);
+}
 
+async function readScheduleImages(imageImport) {
+    let addedShifts = 0;
+    let foundShifts = false;
+    let failedPhotos = 0;
+
+    try {
+        const worker = await new Promise((resolve, reject) => {
+            // Tesseract 5 can report startup errors through its callback alone.
+            Tesseract.createWorker("eng", Tesseract.OEM.LSTM_ONLY, { errorHandler: reject })
+                .then(resolve, reject);
+        });
+        imageImport.worker = worker;
+        if (activeImageImport !== imageImport) {
+            return;
+        }
+
+        while (activeImageImport === imageImport && imageImport.images.length > 0) {
+            const image = imageImport.images.shift(); //shift removes and returns the 1st item
+            try {
+                const { data: { text } } = await worker.recognize(image, {}, { text: true });
+                if (activeImageImport !== imageImport) {
+                    return;
+                }
+
+                const shifts = parseImageText(text);
+                if (shifts.length === 0) {
+                    failedPhotos += 1;
+                    continue;
+                }
+
+                foundShifts = true;
+                addedShifts += populateShiftRows(shifts);
+            } catch (error) {
+                failedPhotos += 1;
+                console.error("Could not read a schedule photo", error);
+            }
+        }
+
+        if (activeImageImport === imageImport) {
+            const messages = [];
+            if (addedShifts > 0) {
+                messages.push(`Added ${addedShifts} ${addedShifts === 1 ? "shift" : "shifts"}.`);
+            } else if (foundShifts) {
+                messages.push("These shifts are already in the form.");
+            }
+            if (failedPhotos > 0) {
+                const photoLabel = failedPhotos === 1 ? "photo" : "photos";
+                messages.push(`Could not import ${failedPhotos} ${photoLabel}. Check that each photo shows the schedule date and shift times.`);
+            }
+            photoStatus.textContent = messages.join(" ");
+        }
+    } catch (error) {
+        if (activeImageImport === imageImport) {
+            photoStatus.textContent = "Could not start the photo reader. Try again or enter shifts manually.";
+        }
+        console.error("Could not start the photo reader", error);
+    } finally {
+        finishImageImport(imageImport);
+    }
 
 }
+
+function finishImageImport(imageImport) {
+    if (activeImageImport === imageImport) {
+        activeImageImport = null;
+        submitButton.disabled = false;
+        submitButton.textContent = submitLabel;
+        log.textContent = "";
+    }
+
+    const worker = imageImport.worker;
+    imageImport.worker = null;
+    if (worker) {
+        worker.terminate().catch(error => console.error("Could not close the photo reader", error));
+    }
+}
+
 // 05:00 PM
 function convertTo24Hour(time) {
     const [timePart, period] = time.split(" ");
@@ -201,16 +270,25 @@ function createShiftRow() {
 }
 
 function populateShiftRows(shifts) {
-    
-    console.log("POPULATE RECEIVED:", shifts);
+    const rows = shiftFields.querySelectorAll(".shiftRow");
+    const emptyRows = Array.from(rows).filter(isEmptyShiftRow);
+    const existingShifts = getShiftData(rows);
+    let addedShifts = 0;
+
 
     for (const shift of shifts) {
-        const row = createShiftRow();
+        if (existingShifts.some(existingShift => isDuplicate(existingShift, shift))) {
+            continue;
+        }
+
+        const row = emptyRows.shift() ?? createShiftRow();
         row.querySelector("input[name='day']").value = shift.date;
         row.querySelector("input[name='startTime']").value = shift.startTime;
         row.querySelector("input[name='endTime']").value = shift.endTime;
-        
+        existingShifts.push(shift);
+        addedShifts++;
     }
+    return addedShifts;
 
 
 
